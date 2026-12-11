@@ -1,4 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,10 +13,24 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   String? problem;
   try {
-    final options = DefaultFirebaseOptions.currentPlatform;
+    const emulatorHost = String.fromEnvironment('FIREBASE_EMULATOR_HOST');
+    final options = emulatorHost.isEmpty
+        ? DefaultFirebaseOptions.currentPlatform
+        : const FirebaseOptions(
+            apiKey: 'demo-key',
+            projectId: 'demo-shelfcircle',
+            appId: '1:1234567890:android:0123456789abcdef',
+            messagingSenderId: '1234567890',
+            storageBucket: 'demo-shelfcircle.appspot.com',
+          );
     if (options.projectId.isEmpty)
       throw StateError('This build needs a Firebase project.');
     await Firebase.initializeApp(options: options);
+    if (emulatorHost.isNotEmpty) {
+      await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator(emulatorHost, 8080);
+      await FirebaseStorage.instance.useStorageEmulator(emulatorHost, 9199);
+    }
   } catch (e) {
     problem = e.toString();
   }

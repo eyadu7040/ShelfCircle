@@ -26,6 +26,12 @@ The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. The class
 
 ## Reader flow
 
+### Local Firebase testing
+
+Start the Firebase Emulator Suite with `firebase emulators:start --project demo-shelfcircle --only auth,firestore,storage`.
+On an Android emulator, run `flutter run --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
+This connects accounts, listings, media, messages, and call signaling to the local services. Push delivery requires a configured cloud project and Google Play services.
+
 1. Sign up or sign in. Guests can search by title, author, or ISBN.
 2. Choose **List a copy**. Search for the offered and requested works. The camera icon reads printed cover text locally, then lets the reader choose a line to search.
 3. Select the condition, optionally photograph the copy, and publish. Tap a shelf entry to reserve it or contact its owner.

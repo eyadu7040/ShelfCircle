@@ -24,6 +24,9 @@ class _HomeState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    if (const String.fromEnvironment('FIREBASE_EMULATOR_HOST').isNotEmpty) {
+      return;
+    }
     final user = uid;
     registerPush(user).catchError((Object e) {
       if (mounted) notice(context, 'Push notifications unavailable.');
