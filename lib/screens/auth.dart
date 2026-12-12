@@ -1,3 +1,5 @@
+import '../widgets/update_button.dart';
+import '../services/shelf.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../widgets/actions.dart';
@@ -14,6 +16,56 @@ class _AuthScreenState extends State<AuthScreen> {
       password = TextEditingController(),
       name = TextEditingController();
   bool create = false, busy = false;
+  Future<void> resetPassword() async {
+    var address = email.text.trim();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Reset your password'),
+        content: TextFormField(
+          initialValue: address,
+          autofocus: true,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'Account email'),
+          onChanged: (value) => address = value.trim(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Send reset link'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    email.text = address;
+    if (address.isEmpty) {
+      notice(context, 'Enter your account email.');
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(email: address);
+    } on FirebaseAuthException catch (e) {
+      if (e.code != 'user-not-found') {
+        if (mounted)
+          notice(context, e.message ?? 'Could not send the link. Try again.');
+        return;
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    if (mounted)
+      notice(
+        context,
+        'If this email has an account, check your inbox or spam folder for the reset link.',
+      );
+  }
+
   @override
   void dispose() {
     email.dispose();
@@ -37,6 +89,7 @@ class _AuthScreenState extends State<AuthScreen> {
           password: password.text,
         );
         await user.user!.updateDisplayName(label);
+        await syncReaderName();
       } else {
         await auth.signInWithEmailAndPassword(
           email: email.text.trim(),
@@ -104,6 +157,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       : 'Sign in',
                 ),
               ),
+              if (!create)
+                TextButton(
+                  onPressed: busy ? null : resetPassword,
+                  child: const Text('Forgot password?'),
+                ),
               TextButton(
                 onPressed: busy ? null : () => setState(() => create = !create),
                 child: Text(
@@ -119,6 +177,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 ),
                 child: const Text('Browse books as a guest'),
               ),
+              const UpdateButton(),
             ],
           ),
         ),

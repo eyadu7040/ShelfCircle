@@ -5,8 +5,14 @@ import '../widgets/actions.dart';
 import 'video.dart';
 
 class ChatScreen extends StatefulWidget {
-  final String id;
-  const ChatScreen({super.key, required this.id});
+  final String id, title;
+  final Map<String, String>? names;
+  const ChatScreen({
+    super.key,
+    required this.id,
+    required this.title,
+    this.names,
+  });
   @override
   State<ChatScreen> createState() => _ChatState();
 }
@@ -60,35 +66,38 @@ class _ChatState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Reader conversation'),
+      title: Text(widget.title),
       actions: [
-        IconButton(
-          tooltip: 'Start video call',
-          onPressed: () => call(thread.collection('calls').doc(), true),
-          icon: const Icon(Icons.videocam_outlined),
-        ),
+        if (widget.names == null)
+          IconButton(
+            tooltip: 'Start video call',
+            onPressed: () => call(thread.collection('calls').doc(), true),
+            icon: const Icon(Icons.videocam_outlined),
+          ),
       ],
     ),
     body: SafeArea(
       child: Column(
         children: [
-          StreamBuilder(
-            stream: invites,
-            builder: (c, s) {
-              final docs = s.data?.docs;
-              if (docs == null || docs.isEmpty) return const SizedBox.shrink();
-              final d = docs.first;
-              if (d['caller'] == uid || d['state'] != 'ringing')
-                return const SizedBox.shrink();
-              return ListTile(
-                title: const Text('Incoming video call'),
-                trailing: FilledButton(
-                  onPressed: () => call(d.reference, false),
-                  child: const Text('Join'),
-                ),
-              );
-            },
-          ),
+          if (widget.names == null)
+            StreamBuilder(
+              stream: invites,
+              builder: (c, s) {
+                final docs = s.data?.docs;
+                if (docs == null || docs.isEmpty)
+                  return const SizedBox.shrink();
+                final d = docs.first;
+                if (d['caller'] == uid || d['state'] != 'ringing')
+                  return const SizedBox.shrink();
+                return ListTile(
+                  title: const Text('Incoming video call'),
+                  trailing: FilledButton(
+                    onPressed: () => call(d.reference, false),
+                    child: const Text('Join'),
+                  ),
+                );
+              },
+            ),
           Expanded(
             child: StreamBuilder(
               stream: messages,
@@ -120,7 +129,11 @@ class _ChatState extends State<ChatScreen> {
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
-                          child: Text(d['body']),
+                          child: Text(
+                            widget.names != null && !mine
+                                ? "${widget.names?[d['sender']] ?? 'Reader'}\n${d['body']}"
+                                : d['body'],
+                          ),
                         ),
                       ),
                     );

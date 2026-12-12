@@ -66,3 +66,9 @@ Prepare three accounts and three copies. Ana offers Dune for Emma, Bo offers Emm
 | 4:05–4:50 | Disconnect, show cached listings and catalog failure, reconnect and Retry. |
 
 Use actual contributor accounts for team changes. Commit each completed contribution under its author's own Git identity.
+
+## Android updates outside Google Play
+
+Readers install the first updater-enabled APK once. From the sign-in screen or the campus shelf, **Check for updates** compares the installed Android version code with the latest public GitHub Release. Android asks for confirmation before installing a downloaded update.
+
+For each release, increase the build number in `pubspec.yaml`, build the APK with the same signing key as the installed app, and verify its certificate. In GitHub Releases create a draft tagged `v<version>+<build>` matching the APK (for example, `v1.0.2+3`). Attach the signed file as `ShelfCircle.apk`, then publish it as the latest stable release. Keep the signing key backed up privately. CI artifacts use a runner-local key and are for build verification only.

@@ -72,3 +72,47 @@ Future<void> registerPush(String user) async {
   if (token != null && FirebaseAuth.instance.currentUser?.uid == user)
     await saveToken(user, token);
 }
+
+Future<void> syncReaderName() async {
+  final user = FirebaseAuth.instance.currentUser;
+  final name = user?.displayName?.trim();
+  if (user != null && name != null && name.isNotEmpty)
+    await db.collection('profiles').doc(user.uid).set({'name': name});
+}
+
+Future<Map<String, String>> resolveNames(Map<String, dynamic> thread) async {
+  final names = Map<String, String>.from(thread['names'] ?? {});
+  await Future.wait(
+    List<String>.from(thread['members']).map((member) async {
+      try {
+        final p = await db.collection('profiles').doc(member).get();
+        if (p.exists) {
+          names[member] = p['name'];
+          return;
+        }
+      } catch (_) {}
+      if (names.containsKey(member)) return;
+      try {
+        final l = await db
+            .collection('listings')
+            .where('owner', isEqualTo: member)
+            .limit(1)
+            .get();
+        if (l.docs.isNotEmpty) names[member] = l.docs.first['name'];
+      } catch (_) {}
+    }),
+  );
+  return names;
+}
+
+Future<String> circleThread(List<Listing> cycle) async {
+  final sorted = [...cycle]..sort((a, b) => a.id.compareTo(b.id));
+  final id = 'circle_' + sorted.map((l) => l.id).join('_');
+  final doc = db.collection('threads').doc(id);
+  await doc.set({
+    'members': [for (final l in sorted) l.owner],
+    'copies': [for (final l in sorted) l.id],
+    'names': {for (final l in sorted) l.owner: l.name},
+  }, SetOptions(merge: true));
+  return id;
+}

@@ -1,3 +1,4 @@
+import '../widgets/update_button.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -20,6 +21,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeState extends ConsumerState<HomeScreen> {
   int tab = 0;
+  String availability = 'All';
   StreamSubscription<String>? tokens;
   @override
   void initState() {
@@ -28,6 +30,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
       return;
     }
     final user = uid;
+    syncReaderName().catchError((Object _) {});
     registerPush(user).catchError((Object e) {
       if (mounted) notice(context, 'Push notifications unavailable.');
     });
@@ -43,12 +46,14 @@ class _HomeState extends ConsumerState<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> contact(String peer) async {
+  Future<void> contact(String peer, String name) async {
     final id = await threadFor(peer);
     if (mounted)
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => ChatScreen(id: id)),
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(id: id, title: name),
+        ),
       );
   }
 
@@ -95,7 +100,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                 OutlinedButton(
                   onPressed: () {
                     Navigator.pop(c);
-                    attempt(context, () => contact(l.owner));
+                    attempt(context, () => contact(l.owner, l.name));
                   },
                   child: const Text('Message owner'),
                 ),
@@ -124,6 +129,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
           style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold),
         ),
         actions: [
+          const UpdateButton(compact: true),
           IconButton(
             tooltip: 'Book catalog',
             onPressed: () => Navigator.push(
@@ -195,10 +201,23 @@ class _HomeState extends ConsumerState<HomeScreen> {
                                   ),
                                 ),
                               TextButton(
-                                onPressed: () => attempt(
-                                  context,
-                                  () => contact(cycle[1].owner),
-                                ),
+                                onPressed: () => attempt(context, () async {
+                                  final id = await circleThread(cycle);
+                                  if (mounted)
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => ChatScreen(
+                                          id: id,
+                                          title: 'Swap circle',
+                                          names: {
+                                            for (final l in cycle)
+                                              l.owner: l.name,
+                                          },
+                                        ),
+                                      ),
+                                    );
+                                }),
                                 child: const Text('Discuss exchange'),
                               ),
                             ],
@@ -214,12 +233,36 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       'Campus shelf',
                       'Find your next read. Offer a book in return.',
                     ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (final f in ['All', 'Open', 'Reserved'])
+                          ChoiceChip(
+                            label: Text(f),
+                            selected: availability == f,
+                            onSelected: (_) => setState(() => availability = f),
+                          ),
+                      ],
+                    ),
+                    if (items.isNotEmpty &&
+                        availability != 'All' &&
+                        !items.any(
+                          (l) => l.status == availability.toLowerCase(),
+                        ))
+                      ListTile(
+                        title: Text('No ${availability.toLowerCase()} copies'),
+                      ),
                     if (items.isEmpty)
                       const ListTile(
                         title: Text('The shelf is empty'),
                         subtitle: Text('List the first campus copy.'),
                       ),
-                    for (final l in items)
+                    for (final l in items.where(
+                      (l) =>
+                          availability == 'All' ||
+                          l.status == availability.toLowerCase(),
+                    ))
                       Card(
                         margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                         child: ListTile(
@@ -296,19 +339,48 @@ class _InboxState extends State<Inbox> {
                   subtitle: Text('Open a listing and message its owner.'),
                 ),
               for (final d in s.data!.docs)
-                ListTile(
-                  leading: const Icon(Icons.chat_bubble_outline),
-                  title: const Text('Reader conversation'),
-                  subtitle: Text(
-                    (d['members'] as List).firstWhere((s) => s != uid),
-                  ),
-                  onTap: () => Navigator.push(
-                    c,
-                    MaterialPageRoute(builder: (_) => ChatScreen(id: d.id)),
-                  ),
-                ),
+                ConversationTile(key: ValueKey(d.id), thread: d),
             ],
           );
         },
       );
+}
+
+class ConversationTile extends StatefulWidget {
+  final QueryDocumentSnapshot<Map<String, dynamic>> thread;
+  const ConversationTile({super.key, required this.thread});
+  @override
+  State<ConversationTile> createState() => _ConversationTileState();
+}
+
+class _ConversationTileState extends State<ConversationTile> {
+  late final names = resolveNames(widget.thread.data());
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Map<String, String>>(
+    future: names,
+    builder: (c, s) {
+      final members = List<String>.from(widget.thread['members']);
+      final group = members.length == 3;
+      final peers = members
+          .where((m) => m != uid)
+          .map((m) => s.data?[m] ?? 'Reader')
+          .join(' & ');
+      final title = group ? 'Swap circle' : peers;
+      return ListTile(
+        leading: Icon(group ? Icons.groups : Icons.chat_bubble_outline),
+        title: Text(title),
+        subtitle: group ? Text(peers) : null,
+        onTap: () => Navigator.push(
+          c,
+          MaterialPageRoute(
+            builder: (_) => ChatScreen(
+              id: widget.thread.id,
+              title: title,
+              names: group ? s.data ?? {} : null,
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
