@@ -157,7 +157,8 @@ class _AuthScreenState extends State<AuthScreen> {
                       : 'Sign in',
                 ),
               ),
-              if (!create)
+              if (!create &&
+                  !const bool.fromEnvironment('UPDATE_DEMO_BASELINE'))
                 TextButton(
                   onPressed: busy ? null : resetPassword,
                   child: const Text('Forgot password?'),

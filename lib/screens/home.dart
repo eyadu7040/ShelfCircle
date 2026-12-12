@@ -1,3 +1,4 @@
+import 'settings.dart';
 import '../widgets/update_button.dart';
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -130,6 +131,14 @@ class _HomeState extends ConsumerState<HomeScreen> {
         ),
         actions: [
           const UpdateButton(compact: true),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
           IconButton(
             tooltip: 'Book catalog',
             onPressed: () => Navigator.push(
