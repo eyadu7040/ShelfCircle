@@ -14,21 +14,11 @@ class Catalog {
       'fields': 'key,title,author_name,first_publish_year,cover_i',
     });
     final reply = await client
-        .get(
-          uri,
-          headers: {'User-Agent': 'ShelfCircle/1.0 (campus book exchange)'},
-        )
+        .get(uri, headers: {'User-Agent': 'ShelfCircle/1.0 (campus book exchange)'})
         .timeout(const Duration(seconds: 12));
     if (reply.statusCode != 200)
-      throw http.ClientException(
-        'Catalog returned HTTP ${reply.statusCode}',
-        uri,
-      );
-    final json =
-        jsonDecode(utf8.decode(reply.bodyBytes)) as Map<String, dynamic>;
-    return (json['docs'] as List)
-        .cast<Map<String, dynamic>>()
-        .map(Book.fromJson)
-        .toList();
+      throw http.ClientException('Catalog returned HTTP ${reply.statusCode}', uri);
+    final json = jsonDecode(utf8.decode(reply.bodyBytes)) as Map<String, dynamic>;
+    return (json['docs'] as List).cast<Map<String, dynamic>>().map(Book.fromJson).toList();
   }
 }

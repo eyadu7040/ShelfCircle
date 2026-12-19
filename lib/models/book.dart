@@ -5,8 +5,7 @@ class Book {
   factory Book.fromJson(Map<String, dynamic> json) => Book(
     json['key'] as String,
     json['title'] as String,
-    (json['author_name'] as List?)?.whereType<String>().join(', ') ??
-        'Unknown author',
+    (json['author_name'] as List?)?.whereType<String>().join(', ') ?? 'Unknown author',
     year: json['first_publish_year'] as int?,
     cover: json['cover_i'] as int?,
   );
@@ -64,8 +63,7 @@ List<List<Listing>> cyclesFor(String uid, Iterable<Listing> listings) {
     for (final b in byBook[a.wants] ?? <Listing>[]) {
       if (b.owner == uid) continue;
       for (final c in byBook[b.wants] ?? <Listing>[]) {
-        if (c.owner != uid && c.owner != b.owner && c.wants == a.book)
-          cycles.add([a, b, c]);
+        if (c.owner != uid && c.owner != b.owner && c.wants == a.book) cycles.add([a, b, c]);
       }
     }
   }

@@ -7,12 +7,7 @@ import 'video.dart';
 class ChatScreen extends StatefulWidget {
   final String id, title;
   final Map<String, String>? names;
-  const ChatScreen({
-    super.key,
-    required this.id,
-    required this.title,
-    this.names,
-  });
+  const ChatScreen({super.key, required this.id, required this.title, this.names});
   @override
   State<ChatScreen> createState() => _ChatState();
 }
@@ -37,12 +32,7 @@ class _ChatState extends State<ChatScreen> {
   }
 
   void call(DocumentReference<Map<String, dynamic>> doc, bool outgoing) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => VideoScreen(doc: doc, outgoing: outgoing),
-      ),
-    );
+    openPage(context, VideoScreen(doc: doc, outgoing: outgoing));
   }
 
   Future<void> send() async {
@@ -84,8 +74,7 @@ class _ChatState extends State<ChatScreen> {
               stream: invites,
               builder: (c, s) {
                 final docs = s.data?.docs;
-                if (docs == null || docs.isEmpty)
-                  return const SizedBox.shrink();
+                if (docs == null || docs.isEmpty) return const SizedBox.shrink();
                 final d = docs.first;
                 if (d['caller'] == uid || d['state'] != 'ringing')
                   return const SizedBox.shrink();
@@ -103,12 +92,9 @@ class _ChatState extends State<ChatScreen> {
               stream: messages,
               builder: (c, s) {
                 if (s.hasError) return Center(child: Text(s.error.toString()));
-                if (!s.hasData)
-                  return const Center(child: CircularProgressIndicator());
+                if (!s.hasData) return const Center(child: CircularProgressIndicator());
                 if (s.data!.docs.isEmpty)
-                  return const Center(
-                    child: Text('Ask about the book or arrange a handoff.'),
-                  );
+                  return const Center(child: Text('Ask about the book or arrange a handoff.'));
                 return ListView.builder(
                   reverse: true,
                   itemCount: s.data!.docs.length,
@@ -116,17 +102,10 @@ class _ChatState extends State<ChatScreen> {
                     final d = s.data!.docs[i];
                     final mine = d['sender'] == uid;
                     return Align(
-                      alignment: mine
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
+                      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                       child: Card(
-                        color: mine
-                            ? Theme.of(c).colorScheme.primaryContainer
-                            : null,
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
+                        color: mine ? Theme.of(c).colorScheme.primaryContainer : null,
+                        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
@@ -151,10 +130,7 @@ class _ChatState extends State<ChatScreen> {
                     controller: input,
                     maxLength: 2000,
                     onSubmitted: (_) => send(),
-                    decoration: const InputDecoration(
-                      labelText: 'Message',
-                      counterText: '',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Message', counterText: ''),
                   ),
                 ),
                 IconButton(

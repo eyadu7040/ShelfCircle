@@ -65,16 +65,11 @@ class _CatalogState extends State<CatalogScreen> {
   Future<void> scan() async {
     setState(() => scanning = true);
     await attempt(context, () async {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1800,
-      );
+      final image = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1800);
       if (image == null) return;
       final reader = TextRecognizer();
       try {
-        final result = await reader.processImage(
-          InputImage.fromFilePath(image.path),
-        );
+        final result = await reader.processImage(InputImage.fromFilePath(image.path));
         if (!mounted) return;
         final lines = result.blocks
             .expand((b) => b.lines)
@@ -91,10 +86,8 @@ class _CatalogState extends State<CatalogScreen> {
             title: const Text('Choose cover text'),
             children: lines
                 .map(
-                  (s) => SimpleDialogOption(
-                    onPressed: () => Navigator.pop(c, s),
-                    child: Text(s),
-                  ),
+                  (s) =>
+                      SimpleDialogOption(onPressed: () => Navigator.pop(c, s), child: Text(s)),
                 )
                 .toList(),
           ),
@@ -112,9 +105,7 @@ class _CatalogState extends State<CatalogScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.choose ? 'Choose a book' : 'Book catalog'),
-    ),
+    appBar: AppBar(title: Text(widget.choose ? 'Choose a book' : 'Book catalog')),
     body: Column(
       children: [
         Padding(
@@ -177,16 +168,12 @@ class _CatalogState extends State<CatalogScreen> {
                             : Image.network(
                                 'https://covers.openlibrary.org/b/id/${b.cover}-S.jpg',
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(Icons.menu_book),
+                                errorBuilder: (_, __, ___) => const Icon(Icons.menu_book),
                               ),
                       ),
                       title: Text(b.title),
                       subtitle: Text(
-                        [
-                          b.author,
-                          if (b.year != null) b.year.toString(),
-                        ].join(' · '),
+                        [b.author, if (b.year != null) b.year.toString()].join(' · '),
                       ),
                       trailing: widget.choose ? const Icon(Icons.add) : null,
                       onTap: widget.choose

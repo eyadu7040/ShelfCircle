@@ -18,30 +18,19 @@ class _AuthScreenState extends State<AuthScreen> {
   bool create = false, busy = false;
   Future<void> resetPassword() async {
     var address = email.text.trim();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Reset your password'),
-        content: TextFormField(
-          initialValue: address,
-          autofocus: true,
-          keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Account email'),
-          onChanged: (value) => address = value.trim(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Send reset link'),
-          ),
-        ],
+    final confirmed = await confirm(
+      context,
+      'Reset your password',
+      TextFormField(
+        initialValue: address,
+        autofocus: true,
+        keyboardType: TextInputType.emailAddress,
+        decoration: const InputDecoration(labelText: 'Account email'),
+        onChanged: (value) => address = value.trim(),
       ),
+      'Send reset link',
     );
-    if (!mounted || confirmed != true) return;
+    if (!mounted || !confirmed) return;
     email.text = address;
     if (address.isEmpty) {
       notice(context, 'Enter your account email.');
@@ -52,8 +41,7 @@ class _AuthScreenState extends State<AuthScreen> {
       await FirebaseAuth.instance.sendPasswordResetEmail(email: address);
     } on FirebaseAuthException catch (e) {
       if (e.code != 'user-not-found') {
-        if (mounted)
-          notice(context, e.message ?? 'Could not send the link. Try again.');
+        if (mounted) notice(context, e.message ?? 'Could not send the link. Try again.');
         return;
       }
     } finally {
@@ -83,18 +71,14 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() => busy = true);
     await attempt(context, () async {
       final auth = FirebaseAuth.instance;
-      if (create) {
-        final user = await auth.createUserWithEmailAndPassword(
-          email: email.text.trim(),
-          password: password.text,
-        );
-        await user.user!.updateDisplayName(label);
+      final signingUp = create;
+      final authenticate = signingUp
+          ? auth.createUserWithEmailAndPassword
+          : auth.signInWithEmailAndPassword;
+      final result = await authenticate(email: email.text.trim(), password: password.text);
+      if (signingUp) {
+        await result.user!.updateDisplayName(label);
         await syncReaderName();
-      } else {
-        await auth.signInWithEmailAndPassword(
-          email: email.text.trim(),
-          password: password.text,
-        );
       }
     });
     if (mounted) setState(() => busy = false);
@@ -110,21 +94,14 @@ class _AuthScreenState extends State<AuthScreen> {
             shrinkWrap: true,
             padding: const EdgeInsets.all(24),
             children: [
-              const Icon(
-                Icons.local_library_outlined,
-                size: 56,
-                color: Color(0xff285546),
-              ),
+              const Icon(Icons.local_library_outlined, size: 56, color: Color(0xff285546)),
               const SizedBox(height: 16),
               const Text(
                 'ShelfCircle',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: 'serif', fontSize: 46),
               ),
-              const Text(
-                'Trade books with campus readers.',
-                textAlign: TextAlign.center,
-              ),
+              const Text('Trade books with campus readers.', textAlign: TextAlign.center),
               const SizedBox(height: 32),
               if (create)
                 TextField(
@@ -157,25 +134,17 @@ class _AuthScreenState extends State<AuthScreen> {
                       : 'Sign in',
                 ),
               ),
-              if (!create &&
-                  !const bool.fromEnvironment('UPDATE_DEMO_BASELINE'))
+              if (!create && !const bool.fromEnvironment('UPDATE_DEMO_BASELINE'))
                 TextButton(
                   onPressed: busy ? null : resetPassword,
                   child: const Text('Forgot password?'),
                 ),
               TextButton(
                 onPressed: busy ? null : () => setState(() => create = !create),
-                child: Text(
-                  create
-                      ? 'I have an account'
-                      : 'Create a campus reader account',
-                ),
+                child: Text(create ? 'I have an account' : 'Create a campus reader account'),
               ),
               TextButton(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CatalogScreen()),
-                ),
+                onPressed: () => openPage(context, const CatalogScreen()),
                 child: const Text('Browse books as a guest'),
               ),
               const UpdateButton(),

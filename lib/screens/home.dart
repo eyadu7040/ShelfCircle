@@ -49,13 +49,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
 
   Future<void> contact(String peer, String name) async {
     final id = await threadFor(peer);
-    if (mounted)
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ChatScreen(id: id, title: name),
-        ),
-      );
+    if (mounted) await openPage(context, ChatScreen(id: id, title: name));
   }
 
   Future<void> detail(Listing l) async {
@@ -75,14 +69,10 @@ class _HomeState extends ConsumerState<HomeScreen> {
               Text('Wanted in return: ${l.wantedTitle}'),
               if (l.photo.isNotEmpty)
                 FutureBuilder(
-                  future: FirebaseStorage.instance
-                      .ref(l.photo)
-                      .getData(6 * 1024 * 1024),
+                  future: FirebaseStorage.instance.ref(l.photo).getData(6 * 1024 * 1024),
                   builder: (c, s) => s.hasData
                       ? Image.memory(s.data!, height: 160)
-                      : Text(
-                          s.hasError ? 'Photo unavailable.' : 'Loading photo…',
-                        ),
+                      : Text(s.hasError ? 'Photo unavailable.' : 'Loading photo…'),
                 ),
               const SizedBox(height: 16),
               if (l.owner != uid) ...[
@@ -92,11 +82,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
                       await reserve(l, l.status == 'reserved');
                       if (c.mounted) Navigator.pop(c);
                     }),
-                    child: Text(
-                      l.status == 'open'
-                          ? 'Reserve copy'
-                          : 'Cancel my reservation',
-                    ),
+                    child: Text(l.status == 'open' ? 'Reserve copy' : 'Cancel my reservation'),
                   ),
                 OutlinedButton(
                   onPressed: () {
@@ -120,6 +106,91 @@ class _HomeState extends ConsumerState<HomeScreen> {
     );
   }
 
+  Widget circles(List<Listing> items) {
+    final matches = cyclesFor(uid, items);
+    return ListView(
+      children: [
+        const PageHeading('Swap circles', 'Three readers. Each receives a book they want.'),
+        if (matches.isEmpty)
+          const ListTile(
+            title: Text('No circle yet'),
+            subtitle: Text('List a copy and a wanted title to find matches.'),
+          ),
+        for (final cycle in matches)
+          Card(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
+              children: [
+                for (final (i, l) in cycle.indexed)
+                  ListTile(
+                    title: Text(l.title),
+                    subtitle: Text('${l.name} gives to ${cycle[(i + 2) % 3].name}'),
+                  ),
+                TextButton(
+                  onPressed: () => attempt(context, () async {
+                    final id = await circleThread(cycle);
+                    if (mounted)
+                      await openPage(
+                        context,
+                        ChatScreen(
+                          id: id,
+                          title: 'Swap circle',
+                          names: {for (final l in cycle) l.owner: l.name},
+                        ),
+                      );
+                  }),
+                  child: const Text('Discuss exchange'),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget campusShelf(List<Listing> items) {
+    final filter = availability.toLowerCase();
+    final visible = filter == 'all' ? items : items.where((l) => l.status == filter);
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 88),
+      children: [
+        const PageHeading('Campus shelf', 'Find your next read. Offer a book in return.'),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            for (final f in ['All', 'Open', 'Reserved'])
+              ChoiceChip(
+                label: Text(f),
+                selected: availability == f,
+                onSelected: (_) => setState(() => availability = f),
+              ),
+          ],
+        ),
+        if (items.isEmpty)
+          const ListTile(
+            title: Text('The shelf is empty'),
+            subtitle: Text('List the first campus copy.'),
+          )
+        else if (visible.isEmpty)
+          ListTile(title: Text('No $filter copies')),
+        for (final l in visible)
+          Card(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(12),
+              leading: const Icon(Icons.auto_stories_outlined),
+              title: Text(l.title),
+              subtitle: Text(
+                'Wants ${l.wantedTitle}\n${l.name} · ${l.condition} · ${l.status}',
+              ),
+              onTap: () => detail(l),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shelf = ref.watch(listingsProvider);
@@ -134,39 +205,16 @@ class _HomeState extends ConsumerState<HomeScreen> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            ),
+            onPressed: () => openPage(context, const SettingsScreen()),
           ),
           IconButton(
             tooltip: 'Book catalog',
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const CatalogScreen()),
-            ),
+            onPressed: () => openPage(context, const CatalogScreen()),
             icon: const Icon(Icons.search),
           ),
           IconButton(
             tooltip: 'Sign out',
-            onPressed: () => attempt(context, () async {
-              final auth = FirebaseAuth.instance;
-              try {
-                final token = await FirebaseMessaging.instance
-                    .getToken()
-                    .timeout(const Duration(seconds: 3));
-                if (token != null)
-                  await db
-                      .collection('users')
-                      .doc(uid)
-                      .collection('devices')
-                      .doc(token)
-                      .delete()
-                      .timeout(const Duration(seconds: 3));
-              } finally {
-                await auth.signOut();
-              }
-            }),
+            onPressed: () => attempt(context, signOut),
             icon: const Icon(Icons.logout),
           ),
         ],
@@ -181,119 +229,11 @@ class _HomeState extends ConsumerState<HomeScreen> {
                   child: Text('Shelf unavailable. Retry\n$e'),
                 ),
               ),
-              data: (items) {
-                if (tab == 1) {
-                  final matches = cyclesFor(uid, items);
-                  return ListView(
-                    children: [
-                      const PageHeading(
-                        'Swap circles',
-                        'Three readers. Each receives a book they want.',
-                      ),
-                      if (matches.isEmpty)
-                        const ListTile(
-                          title: Text('No circle yet'),
-                          subtitle: Text(
-                            'List a copy and a wanted title to find matches.',
-                          ),
-                        ),
-                      for (final cycle in matches)
-                        Card(
-                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                          child: Column(
-                            children: [
-                              for (final (i, l) in cycle.indexed)
-                                ListTile(
-                                  title: Text(l.title),
-                                  subtitle: Text(
-                                    '${l.name} gives to ${cycle[(i + 2) % 3].name}',
-                                  ),
-                                ),
-                              TextButton(
-                                onPressed: () => attempt(context, () async {
-                                  final id = await circleThread(cycle);
-                                  if (mounted)
-                                    await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => ChatScreen(
-                                          id: id,
-                                          title: 'Swap circle',
-                                          names: {
-                                            for (final l in cycle)
-                                              l.owner: l.name,
-                                          },
-                                        ),
-                                      ),
-                                    );
-                                }),
-                                child: const Text('Discuss exchange'),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  );
-                }
-                return ListView(
-                  padding: const EdgeInsets.only(bottom: 88),
-                  children: [
-                    const PageHeading(
-                      'Campus shelf',
-                      'Find your next read. Offer a book in return.',
-                    ),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      children: [
-                        for (final f in ['All', 'Open', 'Reserved'])
-                          ChoiceChip(
-                            label: Text(f),
-                            selected: availability == f,
-                            onSelected: (_) => setState(() => availability = f),
-                          ),
-                      ],
-                    ),
-                    if (items.isNotEmpty &&
-                        availability != 'All' &&
-                        !items.any(
-                          (l) => l.status == availability.toLowerCase(),
-                        ))
-                      ListTile(
-                        title: Text('No ${availability.toLowerCase()} copies'),
-                      ),
-                    if (items.isEmpty)
-                      const ListTile(
-                        title: Text('The shelf is empty'),
-                        subtitle: Text('List the first campus copy.'),
-                      ),
-                    for (final l in items.where(
-                      (l) =>
-                          availability == 'All' ||
-                          l.status == availability.toLowerCase(),
-                    ))
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.all(12),
-                          leading: const Icon(Icons.auto_stories_outlined),
-                          title: Text(l.title),
-                          subtitle: Text(
-                            'Wants ${l.wantedTitle}\n${l.name} · ${l.condition} · ${l.status}',
-                          ),
-                          onTap: () => detail(l),
-                        ),
-                      ),
-                  ],
-                );
-              },
+              data: (items) => tab == 1 ? circles(items) : campusShelf(items),
             ),
       floatingActionButton: tab == 0
           ? FloatingActionButton.extended(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ComposeScreen()),
-              ),
+              onPressed: () => openPage(context, const ComposeScreen()),
               icon: const Icon(Icons.add),
               label: const Text('List a copy'),
             )
@@ -302,15 +242,9 @@ class _HomeState extends ConsumerState<HomeScreen> {
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => tab = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.library_books_outlined),
-            label: 'Shelf',
-          ),
+          NavigationDestination(icon: Icon(Icons.library_books_outlined), label: 'Shelf'),
           NavigationDestination(icon: Icon(Icons.cyclone), label: 'Circles'),
-          NavigationDestination(
-            icon: Icon(Icons.forum_outlined),
-            label: 'Inbox',
-          ),
+          NavigationDestination(icon: Icon(Icons.forum_outlined), label: 'Inbox'),
         ],
       ),
     );
@@ -329,30 +263,24 @@ class _InboxState extends State<Inbox> {
       .where('members', arrayContains: uid)
       .snapshots();
   @override
-  Widget build(BuildContext context) =>
-      StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: threads,
-        builder: (c, s) {
-          if (s.hasError) return Center(child: Text(s.error.toString()));
-          if (!s.hasData)
-            return const Center(child: CircularProgressIndicator());
-          return ListView(
-            children: [
-              const PageHeading(
-                'Inbox',
-                'Arrange handoffs and inspect copies by video.',
-              ),
-              if (s.data!.docs.isEmpty)
-                const ListTile(
-                  title: Text('No conversations yet'),
-                  subtitle: Text('Open a listing and message its owner.'),
-                ),
-              for (final d in s.data!.docs)
-                ConversationTile(key: ValueKey(d.id), thread: d),
-            ],
-          );
-        },
+  Widget build(BuildContext context) => StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+    stream: threads,
+    builder: (c, s) {
+      if (s.hasError) return Center(child: Text(s.error.toString()));
+      if (!s.hasData) return const Center(child: CircularProgressIndicator());
+      return ListView(
+        children: [
+          const PageHeading('Inbox', 'Arrange handoffs and inspect copies by video.'),
+          if (s.data!.docs.isEmpty)
+            const ListTile(
+              title: Text('No conversations yet'),
+              subtitle: Text('Open a listing and message its owner.'),
+            ),
+          for (final d in s.data!.docs) ConversationTile(key: ValueKey(d.id), thread: d),
+        ],
       );
+    },
+  );
 }
 
 class ConversationTile extends StatefulWidget {
@@ -379,15 +307,9 @@ class _ConversationTileState extends State<ConversationTile> {
         leading: Icon(group ? Icons.groups : Icons.chat_bubble_outline),
         title: Text(title),
         subtitle: group ? Text(peers) : null,
-        onTap: () => Navigator.push(
+        onTap: () => openPage(
           c,
-          MaterialPageRoute(
-            builder: (_) => ChatScreen(
-              id: widget.thread.id,
-              title: title,
-              names: group ? s.data ?? {} : null,
-            ),
-          ),
+          ChatScreen(id: widget.thread.id, title: title, names: group ? s.data ?? {} : null),
         ),
       );
     },

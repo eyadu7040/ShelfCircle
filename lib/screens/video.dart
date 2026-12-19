@@ -17,11 +17,7 @@ class _VideoState extends State<VideoScreen> {
   RTCPeerConnection? pc;
   MediaStream? media;
   final subs = <StreamSubscription>[], pending = <RTCIceCandidate>[];
-  bool ready = false,
-      closed = false,
-      remoteSet = false,
-      muted = false,
-      joined = false;
+  bool ready = false, closed = false, remoteSet = false, muted = false, joined = false;
   String status = 'Opening camera…';
   @override
   void initState() {
@@ -34,9 +30,7 @@ class _VideoState extends State<VideoScreen> {
   }
 
   Future<void> description(Map data) async {
-    await pc!.setRemoteDescription(
-      RTCSessionDescription(data['sdp'], data['type']),
-    );
+    await pc!.setRemoteDescription(RTCSessionDescription(data['sdp'], data['type']));
     remoteSet = true;
     for (final c in pending) {
       await pc!.addCandidate(c);
@@ -150,11 +144,7 @@ class _VideoState extends State<VideoScreen> {
               if (closed || change.type != DocumentChangeType.added) continue;
               final d = change.doc.data()!;
               if (d['sender'] == uid) continue;
-              final ice = RTCIceCandidate(
-                d['candidate'],
-                d['sdpMid'],
-                d['sdpMLineIndex'],
-              );
+              final ice = RTCIceCandidate(d['candidate'], d['sdpMid'], d['sdpMLineIndex']);
               if (remoteSet) {
                 await peer.addCandidate(ice);
               } else {

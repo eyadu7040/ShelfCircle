@@ -18,18 +18,9 @@ class _ComposeState extends State<ComposeScreen> {
   String condition = 'Good';
   bool busy = false;
   Future<void> pick(bool offered) async {
-    final b = await Navigator.push<Book>(
-      context,
-      MaterialPageRoute(builder: (_) => const CatalogScreen(choose: true)),
-    );
-    if (b != null && mounted)
-      setState(() {
-        if (offered) {
-          have = b;
-        } else {
-          want = b;
-        }
-      });
+    final b = await openPage<Book>(context, const CatalogScreen(choose: true));
+    if (b == null || !mounted) return;
+    setState(() => offered ? have = b : want = b);
   }
 
   Future<void> submit() async {

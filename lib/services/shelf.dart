@@ -14,12 +14,7 @@ final listingsProvider = StreamProvider<List<Listing>>(
       .map((s) => s.docs.map((d) => Listing.fromJson(d.id, d.data())).toList()),
 );
 String get uid => FirebaseAuth.instance.currentUser!.uid;
-Future<void> publish(
-  Book have,
-  Book want,
-  String condition,
-  File? image,
-) async {
+Future<void> publish(Book have, Book want, String condition, File? image) async {
   final doc = db.collection('listings').doc();
   final path = 'covers/$uid/${doc.id}.jpg';
   if (image != null)
@@ -46,10 +41,7 @@ Future<void> reserve(Listing l, bool cancel) async {
     final data = (await tx.get(doc)).data()!;
     if (cancel ? data['reservedBy'] != uid : data['status'] != 'open')
       throw StateError('This reservation has changed.');
-    tx.update(doc, {
-      'status': cancel ? 'open' : 'reserved',
-      'reservedBy': cancel ? '' : uid,
-    });
+    tx.update(doc, {'status': cancel ? 'open' : 'reserved', 'reservedBy': cancel ? '' : uid});
   });
 }
 
@@ -60,12 +52,21 @@ Future<String> threadFor(String peer) async {
   return doc.id;
 }
 
-Future<void> saveToken(String user, String token) => db
-    .collection('users')
-    .doc(user)
-    .collection('devices')
-    .doc(token)
-    .set({'token': token});
+DocumentReference<Map<String, dynamic>> device(String user, String token) =>
+    db.collection('users').doc(user).collection('devices').doc(token);
+
+Future<void> saveToken(String user, String token) => device(user, token).set({'token': token});
+
+Future<void> signOut() async {
+  const limit = Duration(seconds: 3);
+  try {
+    final token = await FirebaseMessaging.instance.getToken().timeout(limit);
+    if (token != null) await device(uid, token).delete().timeout(limit);
+  } finally {
+    await FirebaseAuth.instance.signOut();
+  }
+}
+
 Future<void> registerPush(String user) async {
   await FirebaseMessaging.instance.requestPermission();
   final token = await FirebaseMessaging.instance.getToken();

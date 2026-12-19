@@ -1,3 +1,4 @@
+import '../widgets/actions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../widgets/update_button.dart';
@@ -13,24 +14,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> reset() async {
     final email = FirebaseAuth.instance.currentUser?.email;
     if (email == null || sending) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Reset your password?'),
-        content: Text('Send a password reset link to $email?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('Send reset link'),
-          ),
-        ],
-      ),
+    final confirmed = await confirm(
+      context,
+      'Reset your password?',
+      Text('Send a password reset link to $email?'),
+      'Send reset link',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() => sending = true);
     var message = 'Check your email for the reset link.';
     try {
@@ -40,9 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) {
         setState(() => sending = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        notice(context, message);
       }
     }
   }

@@ -1,3 +1,4 @@
+import 'actions.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,12 +20,7 @@ class _UpdateButtonState extends State<UpdateButton> {
     try {
       final installed = await platform.invokeMethod<int>('installedBuild');
       final reply = await http
-          .get(
-            Uri.https(
-              'api.github.com',
-              '/repos/eyadu7040/ShelfCircle/releases/latest',
-            ),
-          )
+          .get(Uri.https('api.github.com', '/repos/eyadu7040/ShelfCircle/releases/latest'))
           .timeout(const Duration(seconds: 15));
       if (reply.statusCode != 200) throw const FormatException();
       final release = jsonDecode(reply.body) as Map<String, dynamic>;
@@ -39,41 +35,19 @@ class _UpdateButtonState extends State<UpdateButton> {
       }
       if (!mounted) return;
       if (int.parse(match.group(2)!) <= installed) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ShelfCircle is up to date.')),
-        );
+        notice(context, 'ShelfCircle is up to date.');
         return;
       }
-      final agreed = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Update to ShelfCircle ${match.group(1)}?'),
-          content: const Text(
-            'Download the APK, then open it and confirm the update in Android.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Later'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Download update'),
-            ),
-          ],
-        ),
+      final agreed = await confirm(
+        context,
+        'Update to ShelfCircle ${match.group(1)}?',
+        const Text('Download the APK, then open it and confirm the update in Android.'),
+        'Download update',
+        cancel: 'Later',
       );
-      if (agreed == true && mounted)
-        await platform.invokeMethod<void>('download', {'tag': tag});
+      if (agreed && mounted) await platform.invokeMethod<void>('download', {'tag': tag});
     } catch (_) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Could not check or open the update. Please try again.',
-            ),
-          ),
-        );
+      if (mounted) notice(context, 'Could not check or open the update. Please try again.');
     } finally {
       if (mounted) setState(() => checking = false);
     }

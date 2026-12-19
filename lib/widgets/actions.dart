@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
 
 void notice(BuildContext context, Object message) {
-  ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message.toString())));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message.toString())));
 }
 
-Future<void> attempt(
-  BuildContext context,
-  Future<void> Function() action,
-) async {
+Future<void> attempt(BuildContext context, Future<void> Function() action) async {
   try {
     await action();
   } catch (e) {
@@ -41,4 +36,28 @@ class PageHeading extends StatelessWidget {
       ],
     ),
   );
+}
+
+Future<T?> openPage<T>(BuildContext context, Widget page) =>
+    Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
+
+Future<bool> confirm(
+  BuildContext context,
+  String title,
+  Widget content,
+  String accept, {
+  String cancel = 'Cancel',
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: content,
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: Text(cancel)),
+        FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(accept)),
+      ],
+    ),
+  );
+  return result == true;
 }

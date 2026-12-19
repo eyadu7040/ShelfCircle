@@ -18,6 +18,8 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
+    // Compress native libraries in the APK. Android extracts the matching ABI at install.
+    packaging.jniLibs.useLegacyPackaging = true
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")

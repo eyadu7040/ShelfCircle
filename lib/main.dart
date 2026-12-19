@@ -1,3 +1,4 @@
+import 'widgets/actions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -23,8 +24,7 @@ Future<void> main() async {
             messagingSenderId: '1234567890',
             storageBucket: 'demo-shelfcircle.appspot.com',
           );
-    if (options.projectId.isEmpty)
-      throw StateError('This build needs a Firebase project.');
+    if (options.projectId.isEmpty) throw StateError('This build needs a Firebase project.');
     await Firebase.initializeApp(options: options);
     if (emulatorHost.isNotEmpty) {
       await FirebaseAuth.instance.useAuthEmulator(emulatorHost, 9099);
@@ -49,9 +49,7 @@ class ShelfCircle extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff285546)),
       scaffoldBackgroundColor: const Color(0xfffaf8ef),
       appBarTheme: const AppBarTheme(backgroundColor: Color(0xfffaf8ef)),
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
     ),
     home: problem != null
         ? Builder(
@@ -66,12 +64,7 @@ class ShelfCircle extends StatelessWidget {
                     Text(problem!),
                     const SizedBox(height: 16),
                     FilledButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const CatalogScreen(),
-                        ),
-                      ),
+                      onPressed: () => openPage(context, const CatalogScreen()),
                       child: const Text('Browse the book catalog'),
                     ),
                   ],
@@ -83,9 +76,7 @@ class ShelfCircle extends StatelessWidget {
             stream: FirebaseAuth.instance.authStateChanges(),
             builder: (context, s) {
               if (s.connectionState == ConnectionState.waiting)
-                return const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                );
+                return const Scaffold(body: Center(child: CircularProgressIndicator()));
               return s.data == null
                   ? const AuthScreen()
                   : HomeScreen(key: ValueKey(s.data!.uid));
